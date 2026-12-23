@@ -1,0 +1,58 @@
+<aside
+  class="hd-sidebar"
+  [class.collapsed]="collapsed()"
+  [class.mobile-open]="mobileOpen()"
+>
+  <div class="hd-brand">
+    <div class="hd-brand-mark">
+      <i class="bi bi-headset"></i>
+    </div>
+    @if (!collapsed()) {
+      <div class="hd-brand-text">
+        <span class="hd-brand-name">HelpDesk</span>
+        <span class="hd-brand-tag">Enterprise</span>
+      </div>
+    }
+    <button
+      type="button"
+      class="btn btn-sm hd-mobile-close d-lg-none ms-auto"
+      aria-label="Close navigation"
+      (click)="closeMobile.emit()"
+    >
+      <i class="bi bi-x-lg"></i>
+    </button>
+  </div>
+
+  <nav class="hd-nav" aria-label="Main navigation">
+    @for (group of navGroups; track group.title) {
+      @if (!collapsed()) {
+        <div class="hd-nav-label">{{ group.title }}</div>
+      }
+      @for (item of group.items; track item.route) {
+        <a
+          class="hd-nav-link"
+          [routerLink]="item.route"
+          routerLinkActive="active"
+          [attr.title]="collapsed() ? item.label : null"
+          (click)="closeMobile.emit()"
+        >
+          <i class="bi {{ item.icon }} hd-nav-icon"></i>
+          @if (!collapsed()) {
+            <span class="hd-nav-text">{{ item.label }}</span>
+          }
+        </a>
+      }
+    }
+  </nav>
+
+  @if (!collapsed()) {
+    <div class="hd-sidebar-footer">
+      <div class="small text-secondary-emphasis">Support Operations</div>
+      <div class="hd-sidebar-version">HelpDesk Suite · v1.0</div>
+    </div>
+  }
+</aside>
+
+@if (mobileOpen()) {
+  <div class="hd-sidebar-overlay d-lg-none" (click)="closeMobile.emit()"></div>
+}

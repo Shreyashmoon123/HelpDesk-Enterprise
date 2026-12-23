@@ -1,0 +1,17 @@
+<div class="hd-toast-stack" aria-live="polite" aria-atomic="true">
+  @for (toast of toastService.toasts(); track toast.id) {
+    <div class="hd-toast hd-toast-{{ toast.type }}" role="alert">
+      <i class="bi {{ iconFor(toast.type) }} hd-toast-icon"></i>
+      <div class="hd-toast-content">
+        <div class="hd-toast-title">{{ toast.title }}</div>
+        <div class="hd-toast-message">{{ toast.message }}</div>
+      </div>
+      <button
+        type="button"
+        class="btn-close btn-close-sm ms-2"
+        aria-label="Close"
+        (click)="toastService.dismiss(toast.id)"
+      ></button>
+    </div>
+  }
+</div>

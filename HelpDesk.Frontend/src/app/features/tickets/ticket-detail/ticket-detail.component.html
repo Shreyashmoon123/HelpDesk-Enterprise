@@ -1,0 +1,387 @@
+<div class="mb-3">
+  <a routerLink="/tickets" class="btn btn-link btn-sm p-0 text-decoration-none text-muted">
+    <i class="bi bi-arrow-left me-1"></i> Back to Tickets
+  </a>
+</div>
+
+@if (loading()) {
+  <div class="text-center py-5">
+    <div class="spinner-border text-primary"></div>
+    <div class="small text-muted mt-2">Loading ticket details...</div>
+  </div>
+} @else if (!ticket()) {
+  <div class="hd-card">
+    <app-empty-state
+      icon="bi-search"
+      title="Ticket not found"
+      message="The requested support ticket could not be located."
+    >
+      <a routerLink="/tickets" class="btn btn-primary btn-sm">Return to Tickets</a>
+    </app-empty-state>
+  </div>
+} @else {
+  <!-- Header Summary -->
+  <div class="hd-card mb-4">
+    <div class="hd-card-body">
+      <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
+        <div>
+          <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+            <span class="text-mono badge text-bg-light border">{{ ticket()!.ticketNumber }}</span>
+            <app-status-badge kind="status" [value]="ticket()!.status" />
+            <app-status-badge kind="priority" [value]="ticket()!.priority" />
+            @if (ticket()!.isResponseBreached || ticket()!.isResolutionBreached) {
+              <span class="hd-badge badge-priority-critical">SLA Breached</span>
+            }
+          </div>
+          <h1 class="hd-page-title mb-1">{{ ticket()!.title }}</h1>
+          <div class="small text-muted">
+            Created by <strong>{{ userName(ticket()!.createdByUserId) }}</strong> ·
+            {{ ticket()!.createdAt | date: 'medium' }} ·
+            Department: <strong>{{ departmentName(ticket()!.departmentId) }}</strong>
+          </div>
+        </div>
+      </div>
+
+      <hr class="my-3" />
+      <div class="text-secondary" style="white-space: pre-wrap;">{{ ticket()!.description }}</div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- Main Activity Column -->
+    <div class="col-12 col-xl-8">
+      <div class="hd-card">
+        <div class="hd-card-header pb-0 border-bottom">
+          <ul class="nav nav-tabs border-bottom-0">
+            <li class="nav-item">
+              <button
+                type="button"
+                class="nav-link"
+                [class.active]="activeTab() === 'comments'"
+                (click)="activeTab.set('comments')"
+              >
+                <i class="bi bi-chat-left-text me-1"></i>
+                Comments ({{ comments().length }})
+              </button>
+            </li>
+            <li class="nav-item">
+              <button
+                type="button"
+                class="nav-link"
+                [class.active]="activeTab() === 'attachments'"
+                (click)="activeTab.set('attachments')"
+              >
+                <i class="bi bi-paperclip me-1"></i>
+                Attachments ({{ attachments().length }})
+              </button>
+            </li>
+            <li class="nav-item">
+              <button
+                type="button"
+                class="nav-link"
+                [class.active]="activeTab() === 'history'"
+                (click)="activeTab.set('history')"
+              >
+                <i class="bi bi-clock-history me-1"></i>
+                History ({{ history().length }})
+              </button>
+            </li>
+          </ul>
+        </div>
+
+        <div class="hd-card-body">
+          <!-- Comments Tab -->
+          @if (activeTab() === 'comments') {
+            <div class="d-flex flex-column gap-3 mb-4">
+              @for (c of comments(); track c.id) {
+                <div class="hd-comment" [class.internal]="c.isInternal">
+                  <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                    <div class="d-flex align-items-center gap-2">
+                      <span class="hd-avatar hd-avatar-sm">
+                        {{ initials(c.authorName || userName(c.userId)) }}
+                      </span>
+                      <span class="fw-semibold small text-dark">
+                        {{ c.authorName || userName(c.userId) }}
+                      </span>
+                      @if (c.isInternal) {
+                        <span class="badge text-bg-warning text-dark" style="font-size: 0.68rem;">
+                          <i class="bi bi-lock-fill me-1"></i>Internal Note
+                        </span>
+                      }
+                    </div>
+                    <span class="small text-muted">{{ c.createdAt | relativeTime }}</span>
+                  </div>
+                  <div class="small text-secondary" style="white-space: pre-wrap;">
+                    {{ c.content }}
+                  </div>
+                </div>
+              } @empty {
+                <app-empty-state
+                  icon="bi-chat-dots"
+                  title="No comments yet"
+                  message="Start the conversation or add an internal agent note below."
+                />
+              }
+            </div>
+
+            <form (ngSubmit)="submitComment()" class="border-top pt-3">
+              <label class="form-label">Add Comment</label>
+              <textarea
+                rows="3"
+                class="form-control mb-2"
+                placeholder="Write an update or reply..."
+                [(ngModel)]="commentContent"
+                name="commentContent"
+              ></textarea>
+              <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div class="form-check">
+                  <input
+                    id="isInternalCheck"
+                    type="checkbox"
+                    class="form-check-input"
+                    [(ngModel)]="commentInternal"
+                    name="commentInternal"
+                  />
+                  <label for="isInternalCheck" class="form-check-label small text-muted">
+                    Internal note (support team only)
+                  </label>
+                </div>
+                <button
+                  type="submit"
+                  class="btn btn-primary btn-sm"
+                  [disabled]="submittingComment() || !commentContent.trim()"
+                >
+                  @if (submittingComment()) {
+                    <span class="spinner-border spinner-border-sm"></span>
+                  }
+                  <i class="bi bi-send"></i> Post Comment
+                </button>
+              </div>
+            </form>
+          }
+
+          <!-- Attachments Tab -->
+          @if (activeTab() === 'attachments') {
+            <div class="mb-4 p-3 border rounded-3 bg-light-subtle">
+              <label class="form-label small mb-2">
+                Upload Attachment
+                <span class="text-muted fw-normal">
+                  (PDF, PNG, JPG, DOC, DOCX, TXT, XLSX · Max 10 MB)
+                </span>
+              </label>
+              <div class="d-flex flex-wrap gap-2">
+                <input
+                  type="file"
+                  class="form-control form-control-sm flex-grow-1"
+                  style="max-width: 420px;"
+                  accept=".pdf,.png,.jpg,.jpeg,.doc,.docx,.txt,.xlsx"
+                  (change)="onFileSelected($event)"
+                />
+                <button
+                  type="button"
+                  class="btn btn-primary btn-sm"
+                  [disabled]="!selectedFile() || uploading()"
+                  (click)="uploadFile()"
+                >
+                  @if (uploading()) {
+                    <span class="spinner-border spinner-border-sm"></span>
+                  }
+                  <i class="bi bi-upload"></i> Upload
+                </button>
+              </div>
+            </div>
+
+            @for (att of attachments(); track att.id) {
+              <div class="d-flex align-items-center justify-content-between gap-3 py-2 px-3 border rounded-2 mb-2">
+                <div class="d-flex align-items-center gap-3 min-width-0">
+                  <span class="hd-stat-icon bg-soft-blue" style="width: 36px; height: 36px; font-size: 1rem;">
+                    <i class="bi bi-file-earmark-text"></i>
+                  </span>
+                  <div class="min-width-0">
+                    <div class="fw-semibold small text-dark text-truncate">{{ att.fileName }}</div>
+                    <div class="text-muted" style="font-size: 0.72rem;">
+                      {{ att.fileSizeBytes | fileSize }} · {{ att.contentType }} ·
+                      Uploaded by {{ userName(att.uploadedByUserId) }}
+                    </div>
+                  </div>
+                </div>
+                <span class="small text-muted text-nowrap">
+                  {{ att.createdAt | date: 'MMM d, y' }}
+                </span>
+              </div>
+            } @empty {
+              <app-empty-state
+                icon="bi-paperclip"
+                title="No attachments"
+                message="Upload screenshots, logs, or supporting documents."
+              />
+            }
+          }
+
+          <!-- History Tab -->
+          @if (activeTab() === 'history') {
+            <div class="hd-timeline">
+              @for (h of history(); track h.id) {
+                <div class="hd-timeline-item">
+                  <div class="hd-timeline-dot"></div>
+                  <div class="d-flex flex-wrap justify-content-between gap-1">
+                    <span class="fw-semibold small text-dark">{{ formatAction(h.action) }}</span>
+                    <span class="small text-muted">{{ h.createdAt | date: 'medium' }}</span>
+                  </div>
+                  <div class="small text-secondary mt-1">
+                    @if (h.oldValue) {
+                      <span class="badge text-bg-light border me-1">{{ h.oldValue }}</span>
+                      <i class="bi bi-arrow-right small mx-1"></i>
+                    }
+                    @if (h.newValue) {
+                      <span class="badge text-bg-light border">{{ h.newValue }}</span>
+                    }
+                    <span class="text-muted ms-2">by {{ userName(h.changedByUserId) }}</span>
+                  </div>
+                </div>
+              } @empty {
+                <app-empty-state icon="bi-clock-history" title="No history entries" />
+              }
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Sidebar Column -->
+    <div class="col-12 col-xl-4">
+      <!-- Ticket Controls -->
+      <div class="hd-card mb-3">
+        <div class="hd-card-header">
+          <h2 class="hd-card-title">Ticket Controls</h2>
+        </div>
+        <div class="hd-card-body d-flex flex-column gap-3">
+          <!-- Status Transition -->
+          <div>
+            <label class="form-label">Change Status</label>
+            <div class="d-flex gap-2">
+              <select class="form-select form-select-sm" [(ngModel)]="nextStatus">
+                <option [ngValue]="null">Select next status</option>
+                @for (st of allowedStatuses(); track st.value) {
+                  <option [ngValue]="st.value">{{ st.label }}</option>
+                }
+              </select>
+              <button
+                type="button"
+                class="btn btn-primary btn-sm text-nowrap"
+                [disabled]="!nextStatus || updatingStatus()"
+                (click)="changeStatus()"
+              >
+                Update
+              </button>
+            </div>
+            <div class="form-text small">Only valid workflow transitions are shown.</div>
+          </div>
+
+          <!-- Assignment -->
+          <div>
+            <label class="form-label">Assign Agent</label>
+            <div class="d-flex gap-2">
+              <select class="form-select form-select-sm" [(ngModel)]="nextAssigneeId">
+                <option value="">Select user</option>
+                @for (u of users(); track u.id) {
+                  <option [value]="u.id">{{ u.firstName }} {{ u.lastName }}</option>
+                }
+              </select>
+              <button
+                type="button"
+                class="btn btn-outline-primary btn-sm text-nowrap"
+                [disabled]="!nextAssigneeId || nextAssigneeId === ticket()!.assignedToUserId || assigning()"
+                (click)="assignTicket()"
+              >
+                Assign
+              </button>
+            </div>
+          </div>
+
+          <!-- Priority -->
+          <div>
+            <label class="form-label">Priority</label>
+            <div class="d-flex gap-2">
+              <select class="form-select form-select-sm" [(ngModel)]="nextPriority">
+                @for (p of priorities; track p.value) {
+                  <option [ngValue]="p.value">{{ p.label }}</option>
+                }
+              </select>
+              <button
+                type="button"
+                class="btn btn-outline-primary btn-sm text-nowrap"
+                [disabled]="nextPriority === ticket()!.priority || updatingPriority()"
+                (click)="changePriority()"
+              >
+                Save
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SLA Card -->
+      <div class="hd-card">
+        <div class="hd-card-header">
+          <h2 class="hd-card-title">SLA Tracking</h2>
+        </div>
+        <div class="hd-card-body">
+          @if (!ticket()!.responseDeadline && !ticket()!.resolutionDeadline) {
+            <div class="text-muted small">No active SLA policy attached to this ticket.</div>
+          } @else {
+            <div class="mb-3">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <span class="small fw-semibold">Response Target</span>
+                @if (ticket()!.isResponseBreached) {
+                  <span class="hd-badge badge-priority-critical">Breached</span>
+                } @else if (ticket()!.firstResponseAt) {
+                  <span class="hd-badge badge-status-resolved">Met</span>
+                } @else {
+                  <span class="hd-badge badge-status-open">Pending</span>
+                }
+              </div>
+              <div class="small text-muted">
+                Deadline: {{ ticket()!.responseDeadline | date: 'medium' }}
+              </div>
+              @if (ticket()!.firstResponseAt) {
+                <div class="small text-success">
+                  Responded: {{ ticket()!.firstResponseAt | date: 'medium' }}
+                </div>
+              } @else if (ticket()!.responseMinutesRemaining !== null) {
+                <div class="small" [class]="ticket()!.isResponseBreached ? 'text-danger' : 'text-secondary'">
+                  {{ formatMinutes(ticket()!.responseMinutesRemaining!) }}
+                </div>
+              }
+            </div>
+
+            <div>
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <span class="small fw-semibold">Resolution Target</span>
+                @if (ticket()!.isResolutionBreached) {
+                  <span class="hd-badge badge-priority-critical">Breached</span>
+                } @else if (ticket()!.resolvedAt) {
+                  <span class="hd-badge badge-status-resolved">Met</span>
+                } @else {
+                  <span class="hd-badge badge-status-open">Pending</span>
+                }
+              </div>
+              <div class="small text-muted">
+                Deadline: {{ ticket()!.resolutionDeadline | date: 'medium' }}
+              </div>
+              @if (ticket()!.resolvedAt) {
+                <div class="small text-success">
+                  Resolved: {{ ticket()!.resolvedAt | date: 'medium' }}
+                </div>
+              } @else if (ticket()!.resolutionMinutesRemaining !== null) {
+                <div class="small" [class]="ticket()!.isResolutionBreached ? 'text-danger' : 'text-secondary'">
+                  {{ formatMinutes(ticket()!.resolutionMinutesRemaining!) }}
+                </div>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+}

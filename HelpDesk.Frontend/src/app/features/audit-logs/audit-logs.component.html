@@ -1,0 +1,126 @@
+<app-page-header
+  title="Audit Logs"
+  subtitle="Review security and administrative activity recorded across the system."
+>
+  <button type="button" class="btn btn-outline-secondary btn-sm" (click)="loadLogs()">
+    <i class="bi bi-arrow-clockwise"></i> Refresh
+  </button>
+</app-page-header>
+
+@if (forbidden()) {
+  <div class="hd-access-banner">
+    <i class="bi bi-shield-lock-fill fs-5"></i>
+    <div>
+      <strong>Access Restricted:</strong> Viewing audit logs requires the
+      <code>Roles.Manage</code> permission.
+    </div>
+  </div>
+} @else {
+  <div class="hd-card mb-3">
+    <div class="hd-card-body py-3">
+      <form class="row g-2 align-items-end" (ngSubmit)="loadLogs()">
+        <div class="col-6 col-md-2">
+          <label class="form-label small mb-1">Action</label>
+          <input
+            type="text"
+            class="form-control form-control-sm"
+            placeholder="e.g. Login, Created"
+            [(ngModel)]="action"
+            name="action"
+          />
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label small mb-1">Entity Name</label>
+          <input
+            type="text"
+            class="form-control form-control-sm"
+            placeholder="e.g. Ticket, User"
+            [(ngModel)]="entityName"
+            name="entityName"
+          />
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label small mb-1">From Date</label>
+          <input type="date" class="form-control form-control-sm" [(ngModel)]="fromDate" name="fromDate" />
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label small mb-1">To Date</label>
+          <input type="date" class="form-control form-control-sm" [(ngModel)]="toDate" name="toDate" />
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label small mb-1">Quick Search</label>
+          <input
+            type="search"
+            class="form-control form-control-sm"
+            placeholder="User or details..."
+            [ngModel]="search()"
+            (ngModelChange)="search.set($event); page.set(1)"
+            name="search"
+          />
+        </div>
+        <div class="col-6 col-md-2 d-flex gap-1">
+          <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Filter</button>
+          <button type="button" class="btn btn-outline-secondary btn-sm" (click)="clear()">
+            <i class="bi bi-x"></i>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="hd-card">
+    @if (loading()) {
+      <div class="text-center py-5"><div class="spinner-border text-primary"></div></div>
+    } @else if (filteredLogs().length === 0) {
+      <app-empty-state
+        icon="bi-journal-text"
+        title="No audit log entries"
+        message="No activity entries matched the current filters."
+      />
+    } @else {
+      <div class="table-responsive">
+        <table class="hd-table">
+          <thead>
+            <tr>
+              <th>Timestamp</th>
+              <th>User</th>
+              <th>Action</th>
+              <th>Entity</th>
+              <th>Details</th>
+              <th>IP Address</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (log of pagedLogs(); track log.id) {
+              <tr>
+                <td class="text-nowrap small text-muted">{{ log.createdAt | date: 'medium' }}</td>
+                <td class="fw-semibold text-dark small">{{ log.userName }}</td>
+                <td>
+                  <span class="badge bg-soft-blue fw-semibold">{{ log.action }}</span>
+                </td>
+                <td class="small">
+                  <span class="fw-medium">{{ log.entityName }}</span>
+                  @if (log.entityId) {
+                    <span class="text-muted text-mono d-block" style="font-size: 0.7rem;">
+                      {{ log.entityId }}
+                    </span>
+                  }
+                </td>
+                <td class="small text-secondary" style="max-width: 320px;">
+                  {{ log.details || '—' }}
+                </td>
+                <td class="text-mono small text-muted">{{ log.ipAddress || '—' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <app-pagination
+        [totalItems]="filteredLogs().length"
+        [pageSize]="pageSize"
+        [page]="page()"
+        (pageChange)="page.set($event)"
+      />
+    }
+  </div>
+}

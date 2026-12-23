@@ -1,0 +1,115 @@
+<app-page-header
+  title="Departments"
+  subtitle="Organizational units used for ticket routing, teams, and user assignment."
+>
+  <button type="button" class="btn btn-outline-secondary btn-sm" (click)="loadData()">
+    <i class="bi bi-arrow-clockwise"></i> Refresh
+  </button>
+  <button type="button" class="btn btn-primary btn-sm" (click)="openCreate()">
+    <i class="bi bi-plus-lg"></i> Add Department
+  </button>
+</app-page-header>
+
+<div class="hd-card mb-3">
+  <div class="hd-card-body py-3">
+    <input
+      type="search"
+      class="form-control form-control-sm"
+      style="max-width: 340px;"
+      placeholder="Search departments..."
+      [ngModel]="search()"
+      (ngModelChange)="search.set($event)"
+    />
+  </div>
+</div>
+
+@if (loading()) {
+  <div class="text-center py-5"><div class="spinner-border text-primary"></div></div>
+} @else if (filteredDepartments().length === 0) {
+  <div class="hd-card">
+    <app-empty-state
+      icon="bi-building"
+      title="No departments found"
+      message="Create your first department to start organizing users and tickets."
+    />
+  </div>
+} @else {
+  <div class="row g-3">
+    @for (d of filteredDepartments(); track d.id) {
+      <div class="col-12 col-md-6 col-xl-4">
+        <div class="hd-card hd-card-hover h-100">
+          <div class="hd-card-body">
+            <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+              <div class="d-flex align-items-center gap-2">
+                <span class="hd-stat-icon bg-soft-indigo" style="width: 38px; height: 38px; font-size: 1rem;">
+                  <i class="bi bi-building"></i>
+                </span>
+                <h3 class="fw-semibold fs-6 mb-0 text-dark">{{ d.name }}</h3>
+              </div>
+              <span
+                class="hd-badge"
+                [class]="d.isActive ? 'badge-status-resolved' : 'badge-status-on-hold'"
+              >
+                {{ d.isActive ? 'Active' : 'Inactive' }}
+              </span>
+            </div>
+            <p class="small text-muted mb-3">
+              {{ d.description || 'No description provided.' }}
+            </p>
+            <div class="small text-muted border-top pt-2">
+              Created {{ d.createdAt | date: 'mediumDate' }}
+            </div>
+          </div>
+        </div>
+      </div>
+    }
+  </div>
+}
+
+@if (createOpen()) {
+  <div class="hd-modal-backdrop" (click)="createOpen.set(false)">
+    <div class="hd-modal-dialog" (click)="$event.stopPropagation()">
+      <div class="hd-modal-header">
+        <h6 class="fw-semibold mb-0">Create Department</h6>
+        <button type="button" class="btn-close" (click)="createOpen.set(false)"></button>
+      </div>
+      <form [formGroup]="form" (ngSubmit)="submitCreate()">
+        <div class="hd-modal-body">
+          <div class="mb-3">
+            <label class="form-label">Name *</label>
+            <input
+              type="text"
+              class="form-control"
+              placeholder="e.g. IT Support, Billing, Operations"
+              formControlName="name"
+            />
+          </div>
+          <div class="mb-0">
+            <label class="form-label">Description (Optional)</label>
+            <textarea
+              rows="3"
+              class="form-control"
+              placeholder="Describe the responsibilities of this department..."
+              formControlName="description"
+            ></textarea>
+          </div>
+        </div>
+        <div class="hd-modal-footer">
+          <button
+            type="button"
+            class="btn btn-outline-secondary btn-sm"
+            (click)="createOpen.set(false)"
+          >
+            Cancel
+          </button>
+          <button type="submit" class="btn btn-primary btn-sm" [disabled]="saving()">
+            @if (saving()) {
+              <span class="spinner-border spinner-border-sm"></span>
+            }
+            Create Department
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}

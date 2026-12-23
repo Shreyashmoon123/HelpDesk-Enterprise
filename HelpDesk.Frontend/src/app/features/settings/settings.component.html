@@ -1,0 +1,347 @@
+<app-page-header
+  title="Settings"
+  subtitle="Manage system configuration keys, ticket categories, and view security roles."
+/>
+
+<ul class="nav nav-pills mb-4 gap-1">
+  <li class="nav-item">
+    <button
+      type="button"
+      class="nav-link"
+      [class.active]="tab() === 'system'"
+      (click)="tab.set('system')"
+    >
+      <i class="bi bi-sliders me-1"></i> System Settings
+    </button>
+  </li>
+  <li class="nav-item">
+    <button
+      type="button"
+      class="nav-link"
+      [class.active]="tab() === 'categories'"
+      (click)="tab.set('categories')"
+    >
+      <i class="bi bi-tags me-1"></i> Ticket Categories
+    </button>
+  </li>
+  <li class="nav-item">
+    <button
+      type="button"
+      class="nav-link"
+      [class.active]="tab() === 'roles'"
+      (click)="tab.set('roles')"
+    >
+      <i class="bi bi-shield-lock me-1"></i> Roles & Permissions
+    </button>
+  </li>
+</ul>
+
+<!-- System Settings Tab -->
+@if (tab() === 'system') {
+  @if (settingsForbidden()) {
+    <div class="hd-access-banner">
+      <i class="bi bi-shield-lock-fill fs-5"></i>
+      <div>
+        <strong>Access Restricted:</strong> Managing system settings requires the
+        <code>Roles.Manage</code> permission.
+      </div>
+    </div>
+  } @else {
+    <div class="hd-card">
+      <div class="hd-card-header">
+        <h2 class="hd-card-title">System Configuration</h2>
+        <button type="button" class="btn btn-primary btn-sm" (click)="openSettingCreate()">
+          <i class="bi bi-plus-lg"></i> Add Setting
+        </button>
+      </div>
+      @if (loading()) {
+        <div class="text-center py-5"><div class="spinner-border text-primary"></div></div>
+      } @else if (settings().length === 0) {
+        <app-empty-state
+          icon="bi-gear"
+          title="No system settings saved"
+          message="Add a configuration key-value pair supported by your environment."
+        />
+      } @else {
+        <div class="table-responsive">
+          <table class="hd-table">
+            <thead>
+              <tr>
+                <th>Key</th>
+                <th>Value</th>
+                <th>Description</th>
+                <th>Last Updated</th>
+                <th class="text-end">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (s of settings(); track s.id) {
+                <tr>
+                  <td class="text-mono fw-semibold text-dark small">{{ s.key }}</td>
+                  <td class="small">{{ s.value }}</td>
+                  <td class="small text-muted">{{ s.description }}</td>
+                  <td class="small text-muted text-nowrap">
+                    {{ (s.updatedAt || s.createdAt) | date: 'medium' }}
+                  </td>
+                  <td class="text-end">
+                    <button
+                      type="button"
+                      class="btn btn-outline-secondary btn-sm"
+                      (click)="openSettingEdit(s)"
+                    >
+                      <i class="bi bi-pencil"></i> Edit
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  }
+}
+
+<!-- Ticket Categories Tab -->
+@if (tab() === 'categories') {
+  @if (categoriesForbidden()) {
+    <div class="hd-access-banner">
+      <i class="bi bi-shield-lock-fill fs-5"></i>
+      <div>
+        <strong>Access Restricted:</strong> Managing categories requires the
+        <code>Categories.Manage</code> permission.
+      </div>
+    </div>
+  } @else {
+    <div class="hd-card">
+      <div class="hd-card-header">
+        <h2 class="hd-card-title">Ticket Categories</h2>
+        <button type="button" class="btn btn-primary btn-sm" (click)="openCategoryCreate()">
+          <i class="bi bi-plus-lg"></i> Add Category
+        </button>
+      </div>
+      @if (categories().length === 0) {
+        <app-empty-state icon="bi-tags" title="No ticket categories yet" />
+      } @else {
+        <div class="table-responsive">
+          <table class="hd-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Description</th>
+                <th>Status</th>
+                <th>Created</th>
+                <th class="text-end">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (c of categories(); track c.id) {
+                <tr>
+                  <td class="fw-semibold text-dark">{{ c.name }}</td>
+                  <td class="small text-muted">{{ c.description || '—' }}</td>
+                  <td>
+                    <span
+                      class="hd-badge"
+                      [class]="c.isActive ? 'badge-status-resolved' : 'badge-status-on-hold'"
+                    >
+                      {{ c.isActive ? 'Active' : 'Inactive' }}
+                    </span>
+                  </td>
+                  <td class="small text-muted">{{ c.createdAt | date: 'mediumDate' }}</td>
+                  <td class="text-end text-nowrap">
+                    <button
+                      type="button"
+                      class="btn btn-outline-secondary btn-sm me-1"
+                      (click)="openCategoryEdit(c)"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-outline-danger btn-sm"
+                      (click)="categoryToDelete.set(c)"
+                    >
+                      <i class="bi bi-trash"></i>
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  }
+}
+
+<!-- Roles & Permissions Tab (read-only view) -->
+@if (tab() === 'roles') {
+  @if (rolesForbidden()) {
+    <div class="hd-access-banner">
+      <i class="bi bi-shield-lock-fill fs-5"></i>
+      <div>
+        <strong>Access Restricted:</strong> Viewing roles and permissions requires the
+        <code>Roles.Manage</code> permission.
+      </div>
+    </div>
+  } @else {
+    <div class="row g-3">
+      <div class="col-12 col-xl-5">
+        <div class="hd-card h-100">
+          <div class="hd-card-header">
+            <h2 class="hd-card-title">System & Custom Roles</h2>
+          </div>
+          <div class="hd-card-body d-flex flex-column gap-2">
+            @for (r of roles(); track r.id) {
+              <div class="border rounded-2 p-3">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <span class="fw-semibold text-dark">{{ r.name }}</span>
+                  <span class="badge text-bg-light border small">
+                    {{ r.isSystemRole ? 'System' : 'Custom' }}
+                  </span>
+                </div>
+                <div class="small text-muted">{{ r.description || 'No description.' }}</div>
+              </div>
+            } @empty {
+              <app-empty-state icon="bi-shield" title="No roles found" />
+            }
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12 col-xl-7">
+        <div class="hd-card h-100">
+          <div class="hd-card-header">
+            <h2 class="hd-card-title">Registered Permissions ({{ permissions().length }})</h2>
+          </div>
+          <div class="table-responsive">
+            <table class="hd-table">
+              <thead>
+                <tr>
+                  <th>Module</th>
+                  <th>Permission Key</th>
+                  <th>Description</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (p of permissions(); track p.id) {
+                  <tr>
+                    <td><span class="badge bg-soft-slate">{{ p.module }}</span></td>
+                    <td class="text-mono small fw-semibold text-dark">{{ p.name }}</td>
+                    <td class="small text-muted">{{ p.description || '—' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+}
+
+<!-- Setting Modal -->
+@if (settingModalOpen()) {
+  <div class="hd-modal-backdrop" (click)="settingModalOpen.set(false)">
+    <div class="hd-modal-dialog" (click)="$event.stopPropagation()">
+      <div class="hd-modal-header">
+        <h6 class="fw-semibold mb-0">
+          {{ editingSetting() ? 'Edit Setting' : 'Add Setting' }}
+        </h6>
+        <button type="button" class="btn-close" (click)="settingModalOpen.set(false)"></button>
+      </div>
+      <form [formGroup]="settingForm" (ngSubmit)="submitSetting()">
+        <div class="hd-modal-body">
+          <div class="mb-3">
+            <label class="form-label">Key *</label>
+            <input
+              type="text"
+              class="form-control text-mono"
+              formControlName="key"
+              [readonly]="editingSetting() !== null"
+            />
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Value *</label>
+            <input type="text" class="form-control" formControlName="value" />
+          </div>
+          <div class="mb-0">
+            <label class="form-label">Description *</label>
+            <textarea rows="2" class="form-control" formControlName="description"></textarea>
+          </div>
+        </div>
+        <div class="hd-modal-footer">
+          <button
+            type="button"
+            class="btn btn-outline-secondary btn-sm"
+            (click)="settingModalOpen.set(false)"
+          >
+            Cancel
+          </button>
+          <button type="submit" class="btn btn-primary btn-sm" [disabled]="saving()">
+            Save Setting
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- Category Modal -->
+@if (categoryModalOpen()) {
+  <div class="hd-modal-backdrop" (click)="categoryModalOpen.set(false)">
+    <div class="hd-modal-dialog" (click)="$event.stopPropagation()">
+      <div class="hd-modal-header">
+        <h6 class="fw-semibold mb-0">
+          {{ editingCategory() ? 'Edit Category' : 'Add Category' }}
+        </h6>
+        <button type="button" class="btn-close" (click)="categoryModalOpen.set(false)"></button>
+      </div>
+      <form [formGroup]="categoryForm" (ngSubmit)="submitCategory()">
+        <div class="hd-modal-body">
+          <div class="mb-3">
+            <label class="form-label">Name *</label>
+            <input type="text" class="form-control" formControlName="name" />
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Description</label>
+            <textarea rows="2" class="form-control" formControlName="description"></textarea>
+          </div>
+          @if (editingCategory()) {
+            <div class="form-check form-switch">
+              <input
+                id="catActive"
+                type="checkbox"
+                class="form-check-input"
+                formControlName="isActive"
+              />
+              <label for="catActive" class="form-check-label small">Category is active</label>
+            </div>
+          }
+        </div>
+        <div class="hd-modal-footer">
+          <button
+            type="button"
+            class="btn btn-outline-secondary btn-sm"
+            (click)="categoryModalOpen.set(false)"
+          >
+            Cancel
+          </button>
+          <button type="submit" class="btn btn-primary btn-sm" [disabled]="saving()">
+            Save Category
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<app-confirm-modal
+  [open]="categoryToDelete() !== null"
+  title="Delete Ticket Category"
+  [message]="'Delete category ' + (categoryToDelete()?.name ?? '') + '?'"
+  confirmLabel="Delete"
+  [busy]="saving()"
+  (confirmed)="confirmDeleteCategory()"
+  (cancelled)="categoryToDelete.set(null)"
+/>

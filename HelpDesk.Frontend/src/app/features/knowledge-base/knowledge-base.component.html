@@ -1,0 +1,265 @@
+<app-page-header
+  title="Knowledge Base"
+  subtitle="Create, review, and publish self-service troubleshooting guides."
+>
+  <button type="button" class="btn btn-outline-secondary btn-sm" (click)="loadArticles()">
+    <i class="bi bi-arrow-clockwise"></i> Refresh
+  </button>
+  @if (!forbidden()) {
+    <button type="button" class="btn btn-primary btn-sm" (click)="openCreate()">
+      <i class="bi bi-plus-lg"></i> New Article
+    </button>
+  }
+</app-page-header>
+
+@if (forbidden()) {
+  <div class="hd-access-banner">
+    <i class="bi bi-shield-lock-fill fs-5"></i>
+    <div>
+      <strong>Access Restricted:</strong> Viewing articles requires the
+      <code>KnowledgeBase.View</code> permission.
+    </div>
+  </div>
+} @else {
+  <div class="hd-card mb-3">
+    <div class="hd-card-body py-3">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div class="btn-group btn-group-sm">
+          <button
+            type="button"
+            class="btn"
+            [class]="tab() === 'published' ? 'btn-primary' : 'btn-outline-secondary'"
+            (click)="switchTab('published')"
+          >
+            Published
+          </button>
+          <button
+            type="button"
+            class="btn"
+            [class]="tab() === 'mine' ? 'btn-primary' : 'btn-outline-secondary'"
+            (click)="switchTab('mine')"
+          >
+            My Articles
+          </button>
+        </div>
+
+        @if (tab() === 'published') {
+          <div class="d-flex flex-wrap gap-2">
+            <input
+              type="search"
+              class="form-control form-control-sm"
+              style="width: 220px;"
+              placeholder="Search articles..."
+              [(ngModel)]="searchTerm"
+              (keyup.enter)="loadArticles()"
+            />
+            <input
+              type="text"
+              class="form-control form-control-sm"
+              style="width: 160px;"
+              placeholder="Category..."
+              [(ngModel)]="categoryFilter"
+              (keyup.enter)="loadArticles()"
+            />
+            <button
+              type="button"
+              class="btn btn-outline-primary btn-sm"
+              (click)="loadArticles()"
+            >
+              Apply
+            </button>
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+
+  @if (loading()) {
+    <div class="text-center py-5"><div class="spinner-border text-primary"></div></div>
+  } @else if (articles().length === 0) {
+    <div class="hd-card">
+      <app-empty-state
+        icon="bi-book"
+        title="No articles found"
+        message="Create a new knowledge article or adjust your search filters."
+      />
+    </div>
+  } @else {
+    <div class="row g-3">
+      @for (a of articles(); track a.id) {
+        <div class="col-12 col-md-6 col-xl-4">
+          <div class="hd-card hd-card-hover h-100 d-flex flex-column">
+            <div class="hd-card-body flex-grow-1">
+              <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                <span class="badge text-bg-light border small">{{ a.category }}</span>
+                <span
+                  class="hd-badge"
+                  [class]="a.isPublished ? 'badge-status-resolved' : 'badge-status-on-hold'"
+                >
+                  {{ a.isPublished ? 'Published' : 'Draft' }}
+                </span>
+              </div>
+              <h3 class="fw-semibold fs-6 text-dark mb-1">{{ a.title }}</h3>
+              <p class="small text-muted mb-2">{{ a.summary }}</p>
+              @if (a.tags) {
+                <div class="d-flex flex-wrap gap-1 mb-2">
+                  @for (tag of splitTags(a.tags); track tag) {
+                    <span class="badge bg-soft-blue rounded-pill fw-normal">{{ tag }}</span>
+                  }
+                </div>
+              }
+              <div class="small text-muted">
+                By {{ a.authorName }} · {{ (a.publishedAt || a.createdAt) | date: 'MMM d, y' }}
+              </div>
+            </div>
+            <div class="px-3 py-2 border-top bg-light-subtle d-flex flex-wrap justify-content-end gap-1">
+              <button
+                type="button"
+                class="btn btn-outline-primary btn-sm"
+                (click)="viewing.set(a)"
+              >
+                Read
+              </button>
+              @if (isAuthor(a)) {
+                <button
+                  type="button"
+                  class="btn btn-outline-secondary btn-sm"
+                  (click)="openEdit(a)"
+                >
+                  Edit
+                </button>
+                @if (!a.isPublished) {
+                  <button
+                    type="button"
+                    class="btn btn-success btn-sm"
+                    (click)="publish(a)"
+                  >
+                    Publish
+                  </button>
+                }
+                <button
+                  type="button"
+                  class="btn btn-outline-danger btn-sm"
+                  (click)="toDelete.set(a)"
+                >
+                  <i class="bi bi-trash"></i>
+                </button>
+              }
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+  }
+}
+
+<!-- Read Article Modal -->
+@if (viewing()) {
+  <div class="hd-modal-backdrop" (click)="viewing.set(null)">
+    <div class="hd-modal-dialog hd-modal-lg" (click)="$event.stopPropagation()">
+      <div class="hd-modal-header">
+        <div>
+          <span class="badge text-bg-light border mb-1">{{ viewing()!.category }}</span>
+          <h5 class="fw-bold mb-0">{{ viewing()!.title }}</h5>
+        </div>
+        <button type="button" class="btn-close" (click)="viewing.set(null)"></button>
+      </div>
+      <div class="hd-modal-body">
+        <p class="text-muted fst-italic border-start border-3 border-primary ps-3 mb-3">
+          {{ viewing()!.summary }}
+        </p>
+        <div class="text-secondary" style="white-space: pre-wrap; line-height: 1.65;">
+          {{ viewing()!.content }}
+        </div>
+        <div class="mt-4 pt-3 border-top small text-muted">
+          Author: <strong>{{ viewing()!.authorName }}</strong> ·
+          {{ (viewing()!.publishedAt || viewing()!.createdAt) | date: 'medium' }}
+        </div>
+      </div>
+      <div class="hd-modal-footer">
+        <button
+          type="button"
+          class="btn btn-outline-secondary btn-sm"
+          (click)="viewing.set(null)"
+        >
+          Close
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Create / Edit Article Modal -->
+@if (modalOpen()) {
+  <div class="hd-modal-backdrop" (click)="modalOpen.set(false)">
+    <div class="hd-modal-dialog hd-modal-lg" (click)="$event.stopPropagation()">
+      <div class="hd-modal-header">
+        <h6 class="fw-semibold mb-0">
+          {{ editing() ? 'Edit Knowledge Article' : 'New Knowledge Article' }}
+        </h6>
+        <button type="button" class="btn-close" (click)="modalOpen.set(false)"></button>
+      </div>
+      <form [formGroup]="form" (ngSubmit)="submit()">
+        <div class="hd-modal-body">
+          <div class="mb-3">
+            <label class="form-label">Title *</label>
+            <input type="text" class="form-control" formControlName="title" />
+          </div>
+          <div class="row g-3 mb-3">
+            <div class="col-12 col-sm-6">
+              <label class="form-label">Category *</label>
+              <input
+                type="text"
+                class="form-control"
+                placeholder="e.g. Network, Access, Billing"
+                formControlName="category"
+              />
+            </div>
+            <div class="col-12 col-sm-6">
+              <label class="form-label">Tags (Optional)</label>
+              <input
+                type="text"
+                class="form-control"
+                placeholder="vpn, password, reset"
+                formControlName="tags"
+              />
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Summary *</label>
+            <textarea rows="2" class="form-control" formControlName="summary"></textarea>
+          </div>
+          <div class="mb-0">
+            <label class="form-label">Content *</label>
+            <textarea rows="7" class="form-control" formControlName="content"></textarea>
+          </div>
+        </div>
+        <div class="hd-modal-footer">
+          <button
+            type="button"
+            class="btn btn-outline-secondary btn-sm"
+            (click)="modalOpen.set(false)"
+          >
+            Cancel
+          </button>
+          <button type="submit" class="btn btn-primary btn-sm" [disabled]="saving()">
+            @if (saving()) {
+              <span class="spinner-border spinner-border-sm"></span>
+            }
+            {{ editing() ? 'Save Changes' : 'Save Draft' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<app-confirm-modal
+  [open]="toDelete() !== null"
+  title="Delete Article"
+  [message]="'Permanently delete article ' + (toDelete()?.title ?? '') + '?'"
+  confirmLabel="Delete"
+  [busy]="deleting()"
+  (confirmed)="confirmDelete()"
+  (cancelled)="toDelete.set(null)"
+/>

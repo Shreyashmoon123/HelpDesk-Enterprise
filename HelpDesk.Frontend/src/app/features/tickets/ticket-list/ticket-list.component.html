@@ -1,0 +1,264 @@
+<app-page-header
+  title="Tickets"
+  subtitle="Track, filter, prioritize, and resolve enterprise support requests."
+>
+  <button type="button" class="btn btn-outline-secondary btn-sm" (click)="loadAll()">
+    <i class="bi bi-arrow-clockwise"></i> Refresh
+  </button>
+  <button type="button" class="btn btn-primary btn-sm" (click)="openCreate()">
+    <i class="bi bi-plus-lg"></i> New Ticket
+  </button>
+</app-page-header>
+
+<!-- Filters Bar -->
+<div class="hd-card mb-3">
+  <div class="hd-card-body py-3">
+    <div class="row g-2 align-items-end">
+      <div class="col-12 col-md-4">
+        <label class="form-label small mb-1">Search</label>
+        <input
+          type="search"
+          class="form-control form-control-sm"
+          placeholder="Ticket #, title, description..."
+          [ngModel]="search()"
+          (ngModelChange)="search.set($event); page.set(1)"
+        />
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="form-label small mb-1">Status</label>
+        <select
+          class="form-select form-select-sm"
+          [ngModel]="statusFilter()"
+          (ngModelChange)="statusFilter.set($event); page.set(1)"
+        >
+          <option value="">All Statuses</option>
+          @for (s of statuses; track s.value) {
+            <option [value]="s.value">{{ s.label }}</option>
+          }
+        </select>
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="form-label small mb-1">Priority</label>
+        <select
+          class="form-select form-select-sm"
+          [ngModel]="priorityFilter()"
+          (ngModelChange)="priorityFilter.set($event); page.set(1)"
+        >
+          <option value="">All Priorities</option>
+          @for (p of priorities; track p.value) {
+            <option [value]="p.value">{{ p.label }}</option>
+          }
+        </select>
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="form-label small mb-1">SLA State</label>
+        <select
+          class="form-select form-select-sm"
+          [ngModel]="slaFilter()"
+          (ngModelChange)="slaFilter.set($event); page.set(1)"
+        >
+          <option value="">All</option>
+          <option value="breached">Breached</option>
+          <option value="ok">On Track</option>
+        </select>
+      </div>
+      <div class="col-6 col-md-2">
+        <button
+          type="button"
+          class="btn btn-outline-secondary btn-sm w-100"
+          (click)="resetFilters()"
+        >
+          <i class="bi bi-x-circle"></i> Clear
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Ticket Table -->
+<div class="hd-card">
+  @if (loading()) {
+    <div class="text-center py-5">
+      <div class="spinner-border text-primary"></div>
+      <div class="small text-muted mt-2">Loading tickets...</div>
+    </div>
+  } @else if (filteredTickets().length === 0) {
+    <app-empty-state
+      icon="bi-ticket-perforated"
+      title="No matching tickets"
+      message="Try adjusting your filters or create a new support ticket."
+    >
+      <button type="button" class="btn btn-primary btn-sm" (click)="openCreate()">
+        <i class="bi bi-plus-lg"></i> Create Ticket
+      </button>
+    </app-empty-state>
+  } @else {
+    <div class="table-responsive">
+      <table class="hd-table">
+        <thead>
+          <tr>
+            <th>Ticket</th>
+            <th>Status</th>
+            <th>Priority</th>
+            <th>Department</th>
+            <th>Category</th>
+            <th>Assignee</th>
+            <th>SLA</th>
+            <th>Created</th>
+            <th class="text-end">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (t of pagedTickets(); track t.id) {
+            <tr>
+              <td>
+                <a
+                  [routerLink]="['/tickets', t.id]"
+                  class="fw-semibold text-dark text-decoration-none d-block text-truncate"
+                  style="max-width: 240px;"
+                >
+                  {{ t.title }}
+                </a>
+                <span class="text-muted text-mono" style="font-size: 0.72rem;">
+                  {{ t.ticketNumber }}
+                </span>
+              </td>
+              <td><app-status-badge kind="status" [value]="t.status" /></td>
+              <td><app-status-badge kind="priority" [value]="t.priority" /></td>
+              <td>{{ departmentName(t.departmentId) }}</td>
+              <td>{{ t.categoryName || '—' }}</td>
+              <td>{{ userName(t.assignedToUserId) }}</td>
+              <td>
+                @if (t.isResponseBreached || t.isResolutionBreached) {
+                  <span class="hd-badge badge-priority-critical">Breached</span>
+                } @else if (t.responseDeadline || t.resolutionDeadline) {
+                  <span class="hd-badge badge-status-resolved">On Track</span>
+                } @else {
+                  <span class="text-muted small">—</span>
+                }
+              </td>
+              <td class="text-nowrap small text-muted">{{ t.createdAt | date: 'MMM d, y' }}</td>
+              <td class="text-end">
+                <a
+                  [routerLink]="['/tickets', t.id]"
+                  class="btn btn-outline-primary btn-sm"
+                >
+                  View
+                </a>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pagination
+      [totalItems]="filteredTickets().length"
+      [pageSize]="pageSize"
+      [page]="page()"
+      (pageChange)="page.set($event)"
+    />
+  }
+</div>
+
+<!-- Create Ticket Modal -->
+@if (createOpen()) {
+  <div class="hd-modal-backdrop" (click)="closeCreate()">
+    <div class="hd-modal-dialog hd-modal-lg" (click)="$event.stopPropagation()">
+      <div class="hd-modal-header">
+        <h6 class="fw-semibold mb-0">
+          <i class="bi bi-plus-circle me-2 text-primary"></i>Create Support Ticket
+        </h6>
+        <button type="button" class="btn-close" (click)="closeCreate()"></button>
+      </div>
+      <form [formGroup]="createForm" (ngSubmit)="submitCreate()">
+        <div class="hd-modal-body">
+          <div class="mb-3">
+            <label class="form-label">Title *</label>
+            <input
+              type="text"
+              class="form-control"
+              placeholder="Brief summary of the issue"
+              formControlName="title"
+              [class.is-invalid]="createForm.controls.title.touched && createForm.controls.title.invalid"
+            />
+            <div class="invalid-feedback">Title is required (max 200 characters).</div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label">Description *</label>
+            <textarea
+              rows="4"
+              class="form-control"
+              placeholder="Provide detailed steps, impact, and context..."
+              formControlName="description"
+              [class.is-invalid]="createForm.controls.description.touched && createForm.controls.description.invalid"
+            ></textarea>
+            <div class="invalid-feedback">Description is required.</div>
+          </div>
+
+          <div class="row g-3">
+            <div class="col-12 col-md-6">
+              <label class="form-label">Department *</label>
+              <select
+                class="form-select"
+                formControlName="departmentId"
+                [class.is-invalid]="createForm.controls.departmentId.touched && createForm.controls.departmentId.invalid"
+              >
+                <option value="">Select department</option>
+                @for (d of departments(); track d.id) {
+                  <option [value]="d.id">{{ d.name }}</option>
+                }
+              </select>
+              <div class="invalid-feedback">Please select a department.</div>
+            </div>
+
+            <div class="col-12 col-md-6">
+              <label class="form-label">Priority *</label>
+              <select class="form-select" formControlName="priority">
+                @for (p of priorities; track p.value) {
+                  <option [ngValue]="p.value">{{ p.label }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="col-12 col-md-6">
+              <label class="form-label">Category (Optional)</label>
+              <select class="form-select" formControlName="categoryId">
+                <option value="">None</option>
+                @for (c of categories(); track c.id) {
+                  <option [value]="c.id">{{ c.name }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="col-12 col-md-6">
+              <label class="form-label">Team (Optional)</label>
+              <select class="form-select" formControlName="teamId">
+                <option value="">None</option>
+                @for (team of teams(); track team.id) {
+                  <option [value]="team.id">{{ team.name }} ({{ team.departmentName }})</option>
+                }
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="hd-modal-footer">
+          <button
+            type="button"
+            class="btn btn-outline-secondary btn-sm"
+            (click)="closeCreate()"
+            [disabled]="saving()"
+          >
+            Cancel
+          </button>
+          <button type="submit" class="btn btn-primary btn-sm" [disabled]="saving()">
+            @if (saving()) {
+              <span class="spinner-border spinner-border-sm"></span>
+            }
+            Create Ticket
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}

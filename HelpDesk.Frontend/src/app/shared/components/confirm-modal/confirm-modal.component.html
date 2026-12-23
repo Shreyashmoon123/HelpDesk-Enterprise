@@ -1,0 +1,35 @@
+@if (open()) {
+  <div class="hd-modal-backdrop" (click)="cancelled.emit()">
+    <div class="hd-modal-dialog" style="max-width: 440px;" (click)="$event.stopPropagation()">
+      <div class="hd-modal-header">
+        <h6 class="fw-semibold mb-0">{{ title() }}</h6>
+        <button type="button" class="btn-close" (click)="cancelled.emit()"></button>
+      </div>
+      <div class="hd-modal-body">
+        <p class="mb-0 text-secondary">{{ message() }}</p>
+      </div>
+      <div class="hd-modal-footer">
+        <button
+          type="button"
+          class="btn btn-outline-secondary btn-sm"
+          [disabled]="busy()"
+          (click)="cancelled.emit()"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          class="btn btn-sm"
+          [class]="variant() === 'danger' ? 'btn-danger' : 'btn-primary'"
+          [disabled]="busy()"
+          (click)="confirmed.emit()"
+        >
+          @if (busy()) {
+            <span class="spinner-border spinner-border-sm"></span>
+          }
+          {{ confirmLabel() }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

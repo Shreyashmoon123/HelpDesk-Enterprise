@@ -1,0 +1,17 @@
+<div class="hd-shell" [class.sidebar-collapsed]="sidebarCollapsed()">
+  <app-sidebar
+    [collapsed]="sidebarCollapsed()"
+    [mobileOpen]="mobileMenuOpen()"
+    (closeMobile)="mobileMenuOpen.set(false)"
+  />
+
+  <div class="hd-main">
+    <app-header
+      (toggleCollapse)="sidebarCollapsed.update((v) => !v)"
+      (toggleMobile)="mobileMenuOpen.update((v) => !v)"
+    />
+    <main class="hd-content">
+      <router-outlet />
+    </main>
+  </div>
+</div>

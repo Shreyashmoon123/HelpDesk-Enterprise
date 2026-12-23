@@ -1,0 +1,30 @@
+.hd-shell {
+  min-height: 100vh;
+  display: flex;
+}
+.hd-main {
+  flex: 1;
+  min-width: 0;
+  margin-left: var(--hd-sidebar-width);
+  display: flex;
+  flex-direction: column;
+  transition: margin-left 0.2s ease;
+}
+.hd-shell.sidebar-collapsed .hd-main {
+  margin-left: var(--hd-sidebar-collapsed);
+}
+.hd-content {
+  flex: 1;
+  padding: 1.5rem;
+  max-width: 1480px;
+  width: 100%;
+  margin: 0 auto;
+}
+@media (max-width: 991.98px) {
+  .hd-main {
+    margin-left: 0 !important;
+  }
+  .hd-content {
+    padding: 1rem;
+  }
+}

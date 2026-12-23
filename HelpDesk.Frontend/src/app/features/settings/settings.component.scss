@@ -1,0 +1,10 @@
+.nav-pills .nav-link {
+  color: var(--hd-text-secondary);
+  font-size: 0.85rem;
+  font-weight: 500;
+  border-radius: var(--hd-radius-sm);
+}
+.nav-pills .nav-link.active {
+  background: var(--hd-primary);
+  color: #fff;
+}

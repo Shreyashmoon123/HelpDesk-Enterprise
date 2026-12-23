@@ -1,0 +1,137 @@
+<app-page-header
+  title="Reports"
+  subtitle="Filter operational ticket reports and export CSV spreadsheets."
+>
+  @if (!forbidden()) {
+    <button
+      type="button"
+      class="btn btn-success btn-sm"
+      [disabled]="exporting() || rows().length === 0"
+      (click)="exportCsv()"
+    >
+      @if (exporting()) {
+        <span class="spinner-border spinner-border-sm"></span>
+      } @else {
+        <i class="bi bi-file-earmark-spreadsheet"></i>
+      }
+      Export CSV
+    </button>
+  }
+</app-page-header>
+
+@if (forbidden()) {
+  <div class="hd-access-banner">
+    <i class="bi bi-shield-lock-fill fs-5"></i>
+    <div>
+      <strong>Access Restricted:</strong> Viewing and exporting reports requires the
+      <code>Reports.View</code> permission.
+    </div>
+  </div>
+} @else {
+  <div class="hd-card mb-3">
+    <div class="hd-card-body py-3">
+      <form class="row g-2 align-items-end" (ngSubmit)="loadReport()">
+        <div class="col-6 col-md-2">
+          <label class="form-label small mb-1">From Date</label>
+          <input type="date" class="form-control form-control-sm" [(ngModel)]="fromDate" name="fromDate" />
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label small mb-1">To Date</label>
+          <input type="date" class="form-control form-control-sm" [(ngModel)]="toDate" name="toDate" />
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label small mb-1">Status</label>
+          <select class="form-select form-select-sm" [(ngModel)]="status" name="status">
+            <option value="">All</option>
+            @for (s of statuses; track s.value) {
+              <option [value]="s.value">{{ s.label }}</option>
+            }
+          </select>
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label small mb-1">Priority</label>
+          <select class="form-select form-select-sm" [(ngModel)]="priority" name="priority">
+            <option value="">All</option>
+            @for (p of priorities; track p.value) {
+              <option [value]="p.value">{{ p.label }}</option>
+            }
+          </select>
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label small mb-1">Department</label>
+          <select class="form-select form-select-sm" [(ngModel)]="departmentId" name="departmentId">
+            <option value="">All</option>
+            @for (d of departments(); track d.id) {
+              <option [value]="d.id">{{ d.name }}</option>
+            }
+          </select>
+        </div>
+        <div class="col-6 col-md-2 d-flex gap-1">
+          <button type="submit" class="btn btn-primary btn-sm flex-grow-1">
+            <i class="bi bi-funnel"></i> Run
+          </button>
+          <button type="button" class="btn btn-outline-secondary btn-sm" (click)="clear()">
+            <i class="bi bi-x"></i>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="hd-card">
+    <div class="hd-card-header">
+      <h2 class="hd-card-title">Report Results</h2>
+      <span class="badge text-bg-light border">{{ rows().length }} rows</span>
+    </div>
+    @if (loading()) {
+      <div class="text-center py-5"><div class="spinner-border text-primary"></div></div>
+    } @else if (rows().length === 0) {
+      <app-empty-state
+        icon="bi-bar-chart-line"
+        title="No matching tickets"
+        message="Adjust your date range or filters to generate report data."
+      />
+    } @else {
+      <div class="table-responsive">
+        <table class="hd-table">
+          <thead>
+            <tr>
+              <th>Ticket #</th>
+              <th>Title</th>
+              <th>Status</th>
+              <th>Priority</th>
+              <th>Department</th>
+              <th>Created By</th>
+              <th>Assigned To</th>
+              <th>Created At</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of pagedRows(); track r.id) {
+              <tr>
+                <td class="text-mono small">{{ r.ticketNumber }}</td>
+                <td>
+                  <a [routerLink]="['/tickets', r.id]" class="text-decoration-none text-dark fw-semibold">
+                    {{ r.title }}
+                  </a>
+                </td>
+                <td><app-status-badge kind="status" [value]="r.status" /></td>
+                <td><app-status-badge kind="priority" [value]="r.priority" /></td>
+                <td>{{ r.departmentName }}</td>
+                <td>{{ r.createdByName }}</td>
+                <td>{{ r.assignedToName || 'Unassigned' }}</td>
+                <td class="text-nowrap small text-muted">{{ r.createdAt | date: 'medium' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <app-pagination
+        [totalItems]="rows().length"
+        [pageSize]="pageSize"
+        [page]="page()"
+        (pageChange)="page.set($event)"
+      />
+    }
+  </div>
+}

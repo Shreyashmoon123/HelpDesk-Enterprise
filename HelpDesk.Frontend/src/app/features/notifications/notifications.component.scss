@@ -1,0 +1,19 @@
+.hd-notif-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--hd-border-subtle);
+  transition: background-color 0.15s ease;
+}
+.hd-notif-row:last-child {
+  border-bottom: none;
+}
+.hd-notif-row.unread {
+  background: #f0f7ff;
+}
+.hd-notif-row:hover {
+  background: #f8fafc;
+}

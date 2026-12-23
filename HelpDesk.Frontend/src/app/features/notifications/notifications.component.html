@@ -1,0 +1,84 @@
+<app-page-header
+  title="Notifications"
+  subtitle="Stay updated on ticket assignments, status changes, and new comments."
+>
+  <span
+    class="badge rounded-pill border px-3 py-2 fw-medium"
+    [class]="signalR.connected() ? 'text-bg-success-subtle text-success-emphasis border-success-subtle' : 'text-bg-light text-muted'"
+  >
+    <i class="bi bi-broadcast me-1"></i>
+    {{ signalR.connected() ? 'SignalR Live Connected' : 'Manual / Polling Mode' }}
+  </span>
+  @if (notificationService.unreadCount() > 0) {
+    <button type="button" class="btn btn-primary btn-sm" (click)="markAllRead()">
+      <i class="bi bi-check2-all"></i> Mark All Read
+    </button>
+  }
+  <button type="button" class="btn btn-outline-secondary btn-sm" (click)="refresh()">
+    <i class="bi bi-arrow-clockwise"></i> Refresh
+  </button>
+</app-page-header>
+
+<div class="d-flex gap-2 mb-3">
+  <button
+    type="button"
+    class="btn btn-sm"
+    [class]="filter() === 'all' ? 'btn-dark' : 'btn-outline-secondary'"
+    (click)="filter.set('all')"
+  >
+    All ({{ notificationService.notifications().length }})
+  </button>
+  <button
+    type="button"
+    class="btn btn-sm"
+    [class]="filter() === 'unread' ? 'btn-dark' : 'btn-outline-secondary'"
+    (click)="filter.set('unread')"
+  >
+    Unread ({{ notificationService.unreadCount() }})
+  </button>
+</div>
+
+<div class="hd-card">
+  @if (notificationService.loading()) {
+    <div class="text-center py-5"><div class="spinner-border text-primary"></div></div>
+  } @else if (visibleNotifications().length === 0) {
+    <app-empty-state
+      icon="bi-bell-slash"
+      title="No notifications"
+      [message]="filter() === 'unread' ? 'You are all caught up!' : 'New ticket updates will appear here in real time.'"
+    />
+  } @else {
+    <div class="divide-y">
+      @for (n of visibleNotifications(); track n.id) {
+        <div class="hd-notif-row" [class.unread]="!n.isRead">
+          <div class="d-flex align-items-start gap-3 flex-grow-1 min-width-0">
+            <span class="hd-stat-icon" [class]="iconClass(n.type)" style="width: 38px; height: 38px; font-size: 1rem;">
+              <i class="bi {{ iconName(n.type) }}"></i>
+            </span>
+            <div class="min-width-0 flex-grow-1">
+              <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                <span class="fw-semibold text-dark small">{{ n.title }}</span>
+                @if (!n.isRead) {
+                  <span class="badge bg-primary" style="font-size: 0.65rem;">New</span>
+                }
+                <span class="small text-muted ms-auto">
+                  {{ n.createdAt | relativeTime }} · {{ n.createdAt | date: 'short' }}
+                </span>
+              </div>
+              <div class="small text-secondary">{{ n.message }}</div>
+            </div>
+          </div>
+          @if (!n.isRead) {
+            <button
+              type="button"
+              class="btn btn-outline-primary btn-sm text-nowrap flex-shrink-0"
+              (click)="markRead(n.id)"
+            >
+              Mark Read
+            </button>
+          }
+        </div>
+      }
+    </div>
+  }
+</div>

@@ -1,0 +1,181 @@
+<app-page-header
+  title="SLA Policies"
+  subtitle="Define response and resolution time targets mapped to ticket priorities."
+>
+  <button type="button" class="btn btn-outline-secondary btn-sm" (click)="loadData()">
+    <i class="bi bi-arrow-clockwise"></i> Refresh
+  </button>
+  @if (!forbidden()) {
+    <button type="button" class="btn btn-primary btn-sm" (click)="openCreate()">
+      <i class="bi bi-plus-lg"></i> New Policy
+    </button>
+  }
+</app-page-header>
+
+@if (forbidden()) {
+  <div class="hd-access-banner">
+    <i class="bi bi-shield-lock-fill fs-5"></i>
+    <div>
+      <strong>Access Restricted:</strong> Managing SLA policies requires the
+      <code>SlaPolicies.Manage</code> permission.
+    </div>
+  </div>
+} @else if (loading()) {
+  <div class="text-center py-5"><div class="spinner-border text-primary"></div></div>
+} @else if (policies().length === 0) {
+  <div class="hd-card">
+    <app-empty-state
+      icon="bi-shield-check"
+      title="No SLA policies configured"
+      message="Create a policy to automatically track response and resolution deadlines."
+    />
+  </div>
+} @else {
+  <div class="hd-card">
+    <div class="table-responsive">
+      <table class="hd-table">
+        <thead>
+          <tr>
+            <th>Policy Name</th>
+            <th>Priority</th>
+            <th>Response Target</th>
+            <th>Resolution Target</th>
+            <th>Status</th>
+            <th>Created</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (p of policies(); track p.id) {
+            <tr>
+              <td>
+                <div class="fw-semibold text-dark">{{ p.name }}</div>
+                <div class="small text-muted">{{ p.description || '—' }}</div>
+              </td>
+              <td><app-status-badge kind="priority" [value]="p.priority" /></td>
+              <td>{{ formatDuration(p.responseTimeMinutes) }}</td>
+              <td>{{ formatDuration(p.resolutionTimeMinutes) }}</td>
+              <td>
+                <span
+                  class="hd-badge"
+                  [class]="p.isActive ? 'badge-status-resolved' : 'badge-status-on-hold'"
+                >
+                  {{ p.isActive ? 'Active' : 'Inactive' }}
+                </span>
+              </td>
+              <td class="small text-muted">{{ p.createdAt | date: 'MMM d, y' }}</td>
+              <td class="text-end text-nowrap">
+                <button
+                  type="button"
+                  class="btn btn-outline-secondary btn-sm me-1"
+                  (click)="openEdit(p)"
+                >
+                  <i class="bi bi-pencil"></i> Edit
+                </button>
+                @if (p.isActive) {
+                  <button
+                    type="button"
+                    class="btn btn-outline-danger btn-sm"
+                    (click)="toDeactivate.set(p)"
+                  >
+                    Deactivate
+                  </button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+}
+
+<!-- Create / Edit Modal -->
+@if (modalOpen()) {
+  <div class="hd-modal-backdrop" (click)="modalOpen.set(false)">
+    <div class="hd-modal-dialog" (click)="$event.stopPropagation()">
+      <div class="hd-modal-header">
+        <h6 class="fw-semibold mb-0">
+          {{ editing() ? 'Edit SLA Policy' : 'Create SLA Policy' }}
+        </h6>
+        <button type="button" class="btn-close" (click)="modalOpen.set(false)"></button>
+      </div>
+      <form [formGroup]="form" (ngSubmit)="submit()">
+        <div class="hd-modal-body">
+          <div class="mb-3">
+            <label class="form-label">Policy Name *</label>
+            <input type="text" class="form-control" formControlName="name" />
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Description</label>
+            <textarea rows="2" class="form-control" formControlName="description"></textarea>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Priority *</label>
+            <select class="form-select" formControlName="priority">
+              @for (pr of priorities; track pr.value) {
+                <option [ngValue]="pr.value">{{ pr.label }}</option>
+              }
+            </select>
+          </div>
+          <div class="row g-3 mb-3">
+            <div class="col-6">
+              <label class="form-label">Response Time (min) *</label>
+              <input
+                type="number"
+                min="1"
+                class="form-control"
+                formControlName="responseTimeMinutes"
+              />
+            </div>
+            <div class="col-6">
+              <label class="form-label">Resolution Time (min) *</label>
+              <input
+                type="number"
+                min="1"
+                class="form-control"
+                formControlName="resolutionTimeMinutes"
+              />
+            </div>
+          </div>
+          @if (editing()) {
+            <div class="form-check form-switch">
+              <input
+                id="slaActive"
+                type="checkbox"
+                class="form-check-input"
+                formControlName="isActive"
+              />
+              <label for="slaActive" class="form-check-label small">Policy is active</label>
+            </div>
+          }
+        </div>
+        <div class="hd-modal-footer">
+          <button
+            type="button"
+            class="btn btn-outline-secondary btn-sm"
+            (click)="modalOpen.set(false)"
+          >
+            Cancel
+          </button>
+          <button type="submit" class="btn btn-primary btn-sm" [disabled]="saving()">
+            @if (saving()) {
+              <span class="spinner-border spinner-border-sm"></span>
+            }
+            {{ editing() ? 'Save Changes' : 'Create Policy' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<app-confirm-modal
+  [open]="toDeactivate() !== null"
+  title="Deactivate SLA Policy"
+  [message]="'Deactivate policy ' + (toDeactivate()?.name ?? '') + '? Existing tickets keep their stored targets.'"
+  confirmLabel="Deactivate"
+  [busy]="deactivating()"
+  (confirmed)="confirmDeactivate()"
+  (cancelled)="toDeactivate.set(null)"
+/>

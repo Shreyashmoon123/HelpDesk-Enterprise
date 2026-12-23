@@ -1,0 +1,10 @@
+<div class="text-center py-5 px-3">
+  <div class="hd-empty-icon mx-auto mb-3">
+    <i class="bi {{ icon() }}"></i>
+  </div>
+  <h6 class="fw-semibold text-dark mb-1">{{ title() }}</h6>
+  @if (message()) {
+    <p class="text-muted small mb-3 mx-auto" style="max-width: 380px;">{{ message() }}</p>
+  }
+  <ng-content />
+</div>

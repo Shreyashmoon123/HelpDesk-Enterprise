@@ -1,0 +1,274 @@
+<app-page-header
+  title="Dashboard"
+  subtitle="Real-time overview of support operations, ticket volume, and SLA compliance."
+>
+  <button type="button" class="btn btn-outline-secondary btn-sm" (click)="loadData()">
+    <i class="bi bi-arrow-clockwise" [class.spin]="loading()"></i>
+    Refresh
+  </button>
+  <a routerLink="/tickets" class="btn btn-primary btn-sm">
+    <i class="bi bi-plus-lg"></i>
+    Manage Tickets
+  </a>
+</app-page-header>
+
+@if (forbidden()) {
+  <div class="hd-access-banner mb-4">
+    <i class="bi bi-shield-lock-fill fs-5"></i>
+    <div>
+      <strong>Restricted Analytics:</strong> Your account does not have the
+      <code>Reports.View</code> permission required for dashboard metrics. Showing available
+      ticket SLA counts only.
+    </div>
+  </div>
+}
+
+@if (loading()) {
+  <div class="text-center py-5">
+    <div class="spinner-border text-primary"></div>
+    <div class="small text-muted mt-2">Loading dashboard analytics...</div>
+  </div>
+} @else {
+  <!-- KPI Cards -->
+  <div class="row g-3 mb-4">
+    <div class="col-12 col-sm-6 col-xl">
+      <div class="hd-stat-card">
+        <div>
+          <div class="hd-stat-label">Total Tickets</div>
+          <div class="hd-stat-value">{{ summary()?.totalTickets ?? totalFromTickets() }}</div>
+        </div>
+        <span class="hd-stat-icon bg-soft-blue">
+          <i class="bi bi-ticket-perforated"></i>
+        </span>
+      </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl">
+      <div class="hd-stat-card">
+        <div>
+          <div class="hd-stat-label">Open</div>
+          <div class="hd-stat-value">{{ summary()?.openTickets ?? openFromTickets() }}</div>
+        </div>
+        <span class="hd-stat-icon bg-soft-indigo">
+          <i class="bi bi-envelope-open"></i>
+        </span>
+      </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl">
+      <div class="hd-stat-card">
+        <div>
+          <div class="hd-stat-label">In Progress</div>
+          <div class="hd-stat-value">
+            {{ summary()?.inProgressTickets ?? inProgressFromTickets() }}
+          </div>
+        </div>
+        <span class="hd-stat-icon bg-soft-amber">
+          <i class="bi bi-hourglass-split"></i>
+        </span>
+      </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl">
+      <div class="hd-stat-card">
+        <div>
+          <div class="hd-stat-label">Resolved</div>
+          <div class="hd-stat-value">
+            {{ summary()?.resolvedTickets ?? resolvedFromTickets() }}
+          </div>
+        </div>
+        <span class="hd-stat-icon bg-soft-green">
+          <i class="bi bi-check2-circle"></i>
+        </span>
+      </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl">
+      <div class="hd-stat-card">
+        <div>
+          <div class="hd-stat-label">SLA Breached</div>
+          <div class="hd-stat-value text-danger">{{ slaBreachedCount() }}</div>
+        </div>
+        <span class="hd-stat-icon bg-soft-red">
+          <i class="bi bi-exclamation-triangle"></i>
+        </span>
+      </div>
+    </div>
+  </div>
+
+  @if (!forbidden()) {
+    <!-- Charts Row -->
+    <div class="row g-3 mb-4">
+      <div class="col-12 col-xl-6">
+        <div class="hd-card h-100">
+          <div class="hd-card-header">
+            <h2 class="hd-card-title">Monthly Ticket Trends</h2>
+            <select
+              class="form-select form-select-sm w-auto"
+              [value]="trendMonths()"
+              (change)="onTrendMonthsChange($event)"
+            >
+              <option value="3">Last 3 months</option>
+              <option value="6">Last 6 months</option>
+              <option value="12">Last 12 months</option>
+            </select>
+          </div>
+          <div class="hd-card-body">
+            @if ((trendData().labels?.length ?? 0) > 0) {
+              <div class="hd-chart-box">
+                <canvas
+                  baseChart
+                  [data]="trendData()"
+                  [options]="lineOptions"
+                  type="line"
+                ></canvas>
+              </div>
+            } @else {
+              <app-empty-state
+                icon="bi-graph-up"
+                title="No trend data yet"
+                message="Tickets created over the selected period will appear here."
+              />
+            }
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12 col-md-6 col-xl-3">
+        <div class="hd-card h-100">
+          <div class="hd-card-header">
+            <h2 class="hd-card-title">By Status</h2>
+          </div>
+          <div class="hd-card-body">
+            @if ((statusData().labels?.length ?? 0) > 0) {
+              <div class="hd-chart-box">
+                <canvas
+                  baseChart
+                  [data]="statusData()"
+                  [options]="doughnutOptions"
+                  type="doughnut"
+                ></canvas>
+              </div>
+            } @else {
+              <app-empty-state icon="bi-pie-chart" title="No status data" />
+            }
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12 col-md-6 col-xl-3">
+        <div class="hd-card h-100">
+          <div class="hd-card-header">
+            <h2 class="hd-card-title">By Priority</h2>
+          </div>
+          <div class="hd-card-body">
+            @if ((priorityData().labels?.length ?? 0) > 0) {
+              <div class="hd-chart-box">
+                <canvas
+                  baseChart
+                  [data]="priorityData()"
+                  [options]="barOptions"
+                  type="bar"
+                ></canvas>
+              </div>
+            } @else {
+              <app-empty-state icon="bi-bar-chart" title="No priority data" />
+            }
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tables Row -->
+    <div class="row g-3">
+      <div class="col-12 col-xl-8">
+        <div class="hd-card h-100">
+          <div class="hd-card-header">
+            <h2 class="hd-card-title">Recent Tickets</h2>
+            <a routerLink="/tickets" class="btn btn-link btn-sm p-0 text-decoration-none">
+              View all <i class="bi bi-arrow-right"></i>
+            </a>
+          </div>
+          <div class="table-responsive">
+            @if (recentTickets().length > 0) {
+              <table class="hd-table">
+                <thead>
+                  <tr>
+                    <th>Ticket</th>
+                    <th>Status</th>
+                    <th>Priority</th>
+                    <th>Department</th>
+                    <th>Assignee</th>
+                    <th>Created</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (t of recentTickets(); track t.id) {
+                    <tr>
+                      <td>
+                        <a
+                          [routerLink]="['/tickets', t.id]"
+                          class="fw-semibold text-decoration-none text-dark d-block text-truncate"
+                          style="max-width: 240px;"
+                        >
+                          {{ t.title }}
+                        </a>
+                        <span class="text-muted text-mono" style="font-size: 0.72rem;">
+                          {{ t.ticketNumber }}
+                        </span>
+                      </td>
+                      <td><app-status-badge kind="status" [value]="t.status" /></td>
+                      <td><app-status-badge kind="priority" [value]="t.priority" /></td>
+                      <td>{{ t.department }}</td>
+                      <td>{{ t.assignedTo || 'Unassigned' }}</td>
+                      <td class="text-nowrap small text-muted">
+                        {{ t.createdAt | date: 'MMM d, y' }}
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            } @else {
+              <app-empty-state
+                icon="bi-ticket-perforated"
+                title="No tickets yet"
+                message="Newly created support tickets will appear here."
+              />
+            }
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12 col-xl-4">
+        <div class="hd-card h-100">
+          <div class="hd-card-header">
+            <h2 class="hd-card-title">Agent Workload</h2>
+          </div>
+          <div class="hd-card-body">
+            @for (agent of agentStats(); track agent.agentId) {
+              <div class="hd-agent-row">
+                <div class="d-flex align-items-center gap-2 min-width-0">
+                  <span class="hd-avatar hd-avatar-sm">{{ initials(agent.agentName) }}</span>
+                  <div class="min-width-0">
+                    <div class="fw-semibold small text-dark text-truncate">
+                      {{ agent.agentName }}
+                    </div>
+                    <div class="text-muted" style="font-size: 0.72rem;">
+                      {{ agent.inProgressTicketCount }} in progress ·
+                      {{ agent.resolvedTicketCount }} resolved
+                    </div>
+                  </div>
+                </div>
+                <span class="badge rounded-pill text-bg-light border fw-semibold">
+                  {{ agent.assignedTicketCount }}
+                </span>
+              </div>
+            } @empty {
+              <app-empty-state
+                icon="bi-people"
+                title="No assigned workload"
+                message="Assign tickets to support agents to see workload distribution."
+              />
+            }
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+}

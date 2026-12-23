@@ -1,0 +1,153 @@
+<header class="hd-header">
+  <div class="d-flex align-items-center gap-2 gap-md-3 flex-grow-1 min-width-0">
+    <button
+      type="button"
+      class="btn hd-icon-btn d-none d-lg-inline-flex"
+      aria-label="Toggle sidebar"
+      (click)="toggleCollapse.emit()"
+    >
+      <i class="bi bi-layout-sidebar-inset"></i>
+    </button>
+    <button
+      type="button"
+      class="btn hd-icon-btn d-lg-none"
+      aria-label="Open menu"
+      (click)="toggleMobile.emit()"
+    >
+      <i class="bi bi-list fs-5"></i>
+    </button>
+
+    <form class="hd-search d-none d-sm-flex" (ngSubmit)="onSearch()">
+      <i class="bi bi-search hd-search-icon"></i>
+      <input
+        type="search"
+        class="form-control hd-search-input"
+        placeholder="Search tickets by number, title..."
+        [(ngModel)]="searchTerm"
+        name="globalSearch"
+      />
+    </form>
+  </div>
+
+  <div class="d-flex align-items-center gap-2">
+    <span
+      class="hd-conn-dot d-none d-md-inline-flex"
+      [class.online]="signalR.connected()"
+      [title]="signalR.connected() ? 'Live notifications connected' : 'Live notifications offline (polling fallback)'"
+    >
+      <span class="dot"></span>
+      <span>{{ signalR.connected() ? 'Live' : 'Standard' }}</span>
+    </span>
+
+    <!-- Notifications dropdown -->
+    <div class="position-relative">
+      <button
+        type="button"
+        class="btn hd-icon-btn position-relative"
+        aria-label="Notifications"
+        (click)="toggleNotifications()"
+      >
+        <i class="bi bi-bell"></i>
+        @if (notificationService.unreadCount() > 0) {
+          <span class="hd-unread-badge">
+            {{ notificationService.unreadCount() > 9 ? '9+' : notificationService.unreadCount() }}
+          </span>
+        }
+      </button>
+
+      @if (showNotifications()) {
+        <div class="hd-dropdown hd-dropdown-notif">
+          <div class="hd-dropdown-header">
+            <span class="fw-semibold">Notifications</span>
+            @if (notificationService.unreadCount() > 0) {
+              <button
+                type="button"
+                class="btn btn-link btn-sm p-0 text-decoration-none"
+                (click)="markAllRead()"
+              >
+                Mark all read
+              </button>
+            }
+          </div>
+          <div class="hd-notif-list">
+            @for (n of notificationService.notifications().slice(0, 6); track n.id) {
+              <button
+                type="button"
+                class="hd-notif-item"
+                [class.unread]="!n.isRead"
+                (click)="markRead(n.id, n.isRead)"
+              >
+                <div class="d-flex justify-content-between gap-2 mb-1">
+                  <span class="fw-semibold small text-dark text-truncate">{{ n.title }}</span>
+                  <span class="text-muted flex-shrink-0" style="font-size: 0.7rem;">
+                    {{ n.createdAt | relativeTime }}
+                  </span>
+                </div>
+                <div class="text-muted small text-start text-truncate">{{ n.message }}</div>
+              </button>
+            } @empty {
+              <div class="text-center text-muted small py-4">
+                <i class="bi bi-bell-slash d-block fs-4 mb-1"></i>
+                No notifications yet
+              </div>
+            }
+          </div>
+          <a
+            routerLink="/notifications"
+            class="hd-dropdown-footer"
+            (click)="showNotifications.set(false)"
+          >
+            View all notifications
+          </a>
+        </div>
+      }
+    </div>
+
+    <!-- Profile dropdown -->
+    <div class="position-relative">
+      <button
+        type="button"
+        class="btn hd-profile-btn"
+        (click)="toggleProfile()"
+      >
+        <span class="hd-avatar hd-avatar-sm">{{ authService.userInitials() }}</span>
+        <span class="d-none d-md-flex flex-column text-start lh-sm">
+          <span class="fw-semibold text-dark small text-truncate" style="max-width: 140px;">
+            {{ authService.currentUserName() || 'User' }}
+          </span>
+          <span class="text-muted" style="font-size: 0.7rem;">
+            {{ authService.currentUserRoles()[0] || 'Authenticated' }}
+          </span>
+        </span>
+        <i class="bi bi-chevron-down small text-muted d-none d-md-inline"></i>
+      </button>
+
+      @if (showProfile()) {
+        <div class="hd-dropdown hd-dropdown-profile">
+          <div class="px-3 py-2 border-bottom">
+            <div class="fw-semibold small text-dark">{{ authService.currentUserName() }}</div>
+            <div class="text-muted small text-truncate">{{ authService.currentUserEmail() }}</div>
+          </div>
+          <a
+            routerLink="/notifications"
+            class="hd-menu-item"
+            (click)="showProfile.set(false)"
+          >
+            <i class="bi bi-bell"></i> Notifications
+          </a>
+          <a
+            routerLink="/settings"
+            class="hd-menu-item"
+            (click)="showProfile.set(false)"
+          >
+            <i class="bi bi-gear"></i> System Settings
+          </a>
+          <div class="border-top my-1"></div>
+          <button type="button" class="hd-menu-item text-danger" (click)="logout()">
+            <i class="bi bi-box-arrow-right"></i> Sign Out
+          </button>
+        </div>
+      }
+    </div>
+  </div>
+</header>

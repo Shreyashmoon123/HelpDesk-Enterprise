@@ -1,0 +1,246 @@
+<app-page-header
+  title="Users"
+  subtitle="Manage employee and agent accounts and inspect department & role assignments."
+>
+  <button type="button" class="btn btn-outline-secondary btn-sm" (click)="loadData()">
+    <i class="bi bi-arrow-clockwise"></i> Refresh
+  </button>
+  <button type="button" class="btn btn-primary btn-sm" (click)="openCreate()">
+    <i class="bi bi-person-plus"></i> Add User
+  </button>
+</app-page-header>
+
+<div class="hd-card mb-3">
+  <div class="hd-card-body py-3">
+    <div class="row g-2 align-items-center">
+      <div class="col-12 col-md-5">
+        <input
+          type="search"
+          class="form-control form-control-sm"
+          placeholder="Search by name or email..."
+          [ngModel]="search()"
+          (ngModelChange)="search.set($event); page.set(1)"
+        />
+      </div>
+      <div class="col-12 col-md-4">
+        <select
+          class="form-select form-select-sm"
+          [ngModel]="departmentFilter()"
+          (ngModelChange)="departmentFilter.set($event); page.set(1)"
+        >
+          <option value="">All Departments</option>
+          @for (d of departments(); track d.id) {
+            <option [value]="d.id">{{ d.name }}</option>
+          }
+        </select>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="hd-card">
+  @if (loading()) {
+    <div class="text-center py-5"><div class="spinner-border text-primary"></div></div>
+  } @else if (filteredUsers().length === 0) {
+    <app-empty-state
+      icon="bi-people"
+      title="No users found"
+      message="Try adjusting your search criteria or add a new user."
+    />
+  } @else {
+    <div class="table-responsive">
+      <table class="hd-table">
+        <thead>
+          <tr>
+            <th>User</th>
+            <th>Email</th>
+            <th>Department</th>
+            <th>Status</th>
+            <th>Joined</th>
+            <th class="text-end">Details</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (u of pagedUsers(); track u.id) {
+            <tr>
+              <td>
+                <div class="d-flex align-items-center gap-2">
+                  <span class="hd-avatar hd-avatar-sm">{{ initials(u) }}</span>
+                  <span class="fw-semibold text-dark">{{ u.firstName }} {{ u.lastName }}</span>
+                </div>
+              </td>
+              <td>{{ u.email }}</td>
+              <td>{{ departmentName(u.departmentId) }}</td>
+              <td>
+                <span
+                  class="hd-badge"
+                  [class]="u.isActive ? 'badge-status-resolved' : 'badge-status-on-hold'"
+                >
+                  {{ u.isActive ? 'Active' : 'Inactive' }}
+                </span>
+              </td>
+              <td class="text-muted small text-nowrap">{{ u.createdAt | date: 'MMM d, y' }}</td>
+              <td class="text-end">
+                <button
+                  type="button"
+                  class="btn btn-outline-primary btn-sm"
+                  (click)="viewUser(u)"
+                >
+                  View
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pagination
+      [totalItems]="filteredUsers().length"
+      [pageSize]="pageSize"
+      [page]="page()"
+      (pageChange)="page.set($event)"
+    />
+  }
+</div>
+
+<!-- Create User Modal -->
+@if (createOpen()) {
+  <div class="hd-modal-backdrop" (click)="createOpen.set(false)">
+    <div class="hd-modal-dialog" (click)="$event.stopPropagation()">
+      <div class="hd-modal-header">
+        <h6 class="fw-semibold mb-0">
+          <i class="bi bi-person-plus me-2 text-primary"></i>Create User Account
+        </h6>
+        <button type="button" class="btn-close" (click)="createOpen.set(false)"></button>
+      </div>
+      <form [formGroup]="form" (ngSubmit)="submitCreate()">
+        <div class="hd-modal-body">
+          <div class="row g-3">
+            <div class="col-12 col-sm-6">
+              <label class="form-label">First Name *</label>
+              <input type="text" class="form-control" formControlName="firstName" />
+            </div>
+            <div class="col-12 col-sm-6">
+              <label class="form-label">Last Name *</label>
+              <input type="text" class="form-control" formControlName="lastName" />
+            </div>
+            <div class="col-12">
+              <label class="form-label">Email Address *</label>
+              <input type="email" class="form-control" formControlName="email" />
+            </div>
+            <div class="col-12">
+              <label class="form-label">Password *</label>
+              <input
+                type="password"
+                class="form-control"
+                placeholder="Minimum 8 characters"
+                formControlName="password"
+              />
+            </div>
+            <div class="col-12">
+              <label class="form-label">Department *</label>
+              <select class="form-select" formControlName="departmentId">
+                <option value="">Select department</option>
+                @for (d of departments(); track d.id) {
+                  <option [value]="d.id">{{ d.name }}</option>
+                }
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="hd-modal-footer">
+          <button
+            type="button"
+            class="btn btn-outline-secondary btn-sm"
+            (click)="createOpen.set(false)"
+          >
+            Cancel
+          </button>
+          <button type="submit" class="btn btn-primary btn-sm" [disabled]="saving()">
+            @if (saving()) {
+              <span class="spinner-border spinner-border-sm"></span>
+            }
+            Create User
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+<!-- User Details Modal -->
+@if (selectedUser()) {
+  <div class="hd-modal-backdrop" (click)="selectedUser.set(null)">
+    <div class="hd-modal-dialog" (click)="$event.stopPropagation()">
+      <div class="hd-modal-header">
+        <h6 class="fw-semibold mb-0">User Details</h6>
+        <button type="button" class="btn-close" (click)="selectedUser.set(null)"></button>
+      </div>
+      <div class="hd-modal-body">
+        <div class="d-flex align-items-center gap-3 mb-4">
+          <span class="hd-avatar hd-avatar-lg">{{ initials(selectedUser()!) }}</span>
+          <div>
+            <h5 class="fw-bold mb-0">
+              {{ selectedUser()!.firstName }} {{ selectedUser()!.lastName }}
+            </h5>
+            <div class="text-muted small">{{ selectedUser()!.email }}</div>
+          </div>
+        </div>
+
+        <div class="row g-3 small mb-4">
+          <div class="col-6">
+            <div class="text-muted">Department</div>
+            <div class="fw-semibold">{{ departmentName(selectedUser()!.departmentId) }}</div>
+          </div>
+          <div class="col-6">
+            <div class="text-muted">Account Status</div>
+            <div class="fw-semibold">
+              {{ selectedUser()!.isActive ? 'Active' : 'Inactive' }}
+            </div>
+          </div>
+          <div class="col-6">
+            <div class="text-muted">Created</div>
+            <div class="fw-semibold">{{ selectedUser()!.createdAt | date: 'mediumDate' }}</div>
+          </div>
+          <div class="col-6">
+            <div class="text-muted">User ID</div>
+            <div class="text-mono" style="font-size: 0.72rem;">{{ selectedUser()!.id }}</div>
+          </div>
+        </div>
+
+        <div class="border-top pt-3">
+          <h6 class="fw-semibold small mb-2">Assigned Roles</h6>
+          @if (loadingRoles()) {
+            <div class="small text-muted">
+              <span class="spinner-border spinner-border-sm me-1"></span> Loading roles...
+            </div>
+          } @else if (rolesForbidden()) {
+            <div class="small text-muted">
+              <i class="bi bi-lock me-1"></i> Role details require the <code>Roles.Manage</code>
+              permission.
+            </div>
+          } @else if (selectedUserRoles().length === 0) {
+            <div class="small text-muted">No roles assigned to this user.</div>
+          } @else {
+            <div class="d-flex flex-wrap gap-2">
+              @for (r of selectedUserRoles(); track r.roleId) {
+                <span class="hd-badge hd-badge-plain badge-status-assigned">
+                  <i class="bi bi-shield-check"></i> {{ r.roleName }}
+                </span>
+              }
+            </div>
+          }
+        </div>
+      </div>
+      <div class="hd-modal-footer">
+        <button
+          type="button"
+          class="btn btn-outline-secondary btn-sm"
+          (click)="selectedUser.set(null)"
+        >
+          Close
+        </button>
+      </div>
+    </div>
+  </div>
+}
